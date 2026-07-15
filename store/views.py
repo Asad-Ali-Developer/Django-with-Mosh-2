@@ -1,9 +1,19 @@
 from django.shortcuts import get_object_or_404
 from django.template.context_processors import request
 from rest_framework.filters import SearchFilter, OrderingFilter
-from store.models import Collection, Product, Review
-from store.serializers import ReviewSerializer
-from store.filters import ProductFilter
+from rest_framework.pagination import PageNumberPagination
+from store.models import Cart, CartItem, Collection, Product, Review
+from store.serializers import (
+    AddCartItemSerializer,
+    CartItemSerializer,
+    UpdateCartItemSerializer,
+    AddCartItemSerializer,
+    CartItemSerializer,
+    CartSerializer,
+    ReviewSerializer,
+)
+from .filters import ProductFilter
+from store.pagination import DefaultPagination
 
 # from django.http import HttpResponse
 from rest_framework.decorators import api_view, APIView
@@ -11,9 +21,14 @@ from rest_framework import status
 from rest_framework.response import Response
 from .serializers import ProductSerializer, CollectionSerializer
 from django.db.models.aggregates import Count
-from rest_framework.mixins import ListModelMixin, CreateModelMixin
+from rest_framework.mixins import (
+    CreateModelMixin,
+    DestroyModelMixin,
+    ListModelMixin,
+    RetrieveModelMixin,
+)
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
 from django_filters.rest_framework import DjangoFilterBackend
 
 # Create your views here.
@@ -265,14 +280,16 @@ class ProductViewSet(ModelViewSet):
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
 
     filterset_fields = ["collection_id"]
-    
+
     filterset_class = ProductFilter
 
     serializer_class = ProductSerializer
-    
-    search_fields = ['title', 'description']
-    
-    ordering_fields = ['unit_price', 'last_update']
+
+    search_fields = ["title", "description"]
+
+    ordering_fields = ["unit_price", "last_update"]
+
+    pagination_class = DefaultPagination
 
     def query_set(self):
         queryset = Product.objects.all()
@@ -326,3 +343,31 @@ class ReviewViewSet(ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(product_id=self.kwargs["product_pk"])
+
+
+class CartViewSet(
+    CreateModelMixin, RetrieveModelMixin, DestroyModelMixin, GenericViewSet
+):
+    queryset = Cart.objects.prefetch_related("items__product").all()
+    serializer_class = CartSerializer
+
+
+class CartItemViewSet(ModelViewSet):
+    # serializer_class = CartItemSerializer
+    # These listed methods will always be in the small case.
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return AddCartItemSerializer
+        elif self.request.method == "PATCH":
+            return UpdateCartItemSerializer
+        return CartItemSerializer
+
+    def get_serializer_context(self):
+        return {"cart_id": self.kwargs["cart_pk"]}
+
+    def get_queryset(self):
+        return CartItem.objects.filter(cart_id=self.kwargs["cart_pk"]).select_related(
+            "product"
+        )

@@ -10,9 +10,22 @@ router = routers.DefaultRouter()
 
 router.register("products", views.ProductViewSet)
 
-products_router = routers.NestedDefaultRouter(router, 'products', lookup='product')
+router.register("carts", views.CartViewSet)
 
+
+# Nested Route for the Products 
+# -----------------------------
+
+products_router = routers.NestedDefaultRouter(router, 'products', lookup='product')
 products_router.register('reviews', views.ReviewViewSet, basename='product-reviews')
+
+
+# Nested Routers for the CartItem
+# -------------------------------
+
+carts_router = routers.NestedDefaultRouter(router, 'carts', lookup='cart')
+carts_router.register('items', views.CartItemViewSet, basename='cart-items-detail')
+
 
 pprint(router.urls)
 
@@ -24,7 +37,7 @@ pprint(router.urls)
 # ]
 
 
-urlpatterns = router.urls + products_router.urls
+urlpatterns = router.urls + products_router.urls + carts_router.urls
 
 # urlpatterns = [
 #     path('', include(router.urls))
